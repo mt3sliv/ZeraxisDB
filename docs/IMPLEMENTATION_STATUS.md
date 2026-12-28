@@ -2,6 +2,8 @@
 
 **Phases 1–6 complete for the embedded single-writer engine.** The [recovery plan](../RECOVERY_PLAN.md) is the running verification log. All seven projects rebuilt with zero warnings or errors in Debug and Release on .NET SDK 10.0.100. Both configurations passed 198 tests with zero skips and the headless demo checks.
 
+Start with the [C# API](api/README.md), [SQL walkthrough](sql/README.md) or [integration examples](etl/README.md).
+
 - [Architecture](ARCHITECTURE.md) describes the catalog, lifecycle, approval, historical reads and atomic publication.
 - [Resolver contract](RESOLVER_CONTRACT.md) covers all seven built-ins, trusted custom versions, schema changes and checkpoint replay. New resolver tags and schema alterations require a Phase 5 reader.
 - [ETL contract](ETL_SEMANTICS.md) covers scoped replacement, retry conflicts, attempt decisions, lineage, stale dependencies and the embedded API.

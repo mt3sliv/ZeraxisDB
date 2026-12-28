@@ -2,7 +2,7 @@
 
 ## 1. What this repository is
 
-ZeraxisDB is an original, high-performance, version-native relational database engine centered on ETL reproducibility. It uses a sparse four-dimensional logical data model and materialized authoritative data. The primary implementation target is C# 14 / .NET 10 (`net10.0`), with a portable binary storage format.
+ZeraxisDB is an embedded, version-native relational database for applications and integrations. It supports direct current reads, reproducible historical queries and auditable corrections. It uses a sparse four-dimensional logical data model and materialized authoritative data. The primary implementation target is C# 14 / .NET 10 (`net10.0`), with a portable binary storage format.
 
 This file governs how coding agents work in this repository. Read `ZERAXISDB_IMPLEMENTATION_PLAN.md` for architectural specification, proposed SQL syntax, milestones and acceptance tests. Follow the actual repository's conventions and any more specific, compatible AGENTS.md in a subdirectory. Explicit maintainer decisions override this guidance. If requirements conflict, identify the conflict rather than silently choosing an incompatible architecture.
 

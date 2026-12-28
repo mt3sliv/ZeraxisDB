@@ -2,13 +2,13 @@
 
 > **A database built on the dimensions of change.**
 >
-> Working name: ZeraxisDB. A version-native, ETL-oriented relational database engine written in C#.
+> ZeraxisDB is an embedded relational database for .NET applications and integrations. It combines current values, historical snapshots and auditable corrections.
 >
 > Status: revised architecture and Codex handoff, not an implemented or validated engine. Revision 3 — .NET 10, GTRI, temporal relationships, relational derivation, and physical storage/indexing design. Name availability has not been checked.
 
 ## 1. Mission and implementation instructions
 
-Build an original relational database in which current authoritative values are directly readable, historical changes are sparse, corrections to history remain auditable, and each column can define its own temporal resolution behavior. ETL replacement and reproducibility must be core capabilities, not add-ons.
+Build an original relational database in which current authoritative values are directly readable, historical changes are sparse, corrections to history remain auditable, and each column can define its own temporal resolution behavior. Applications must be able to reproduce earlier results and reconcile repeated deliveries from other systems.
 
 Codex: inspect the local repository and its AGENTS.md before scaffolding. The companion AGENTS.md defines standing agent behavior; this plan defines architecture and milestone acceptance. This document does not assume that a solution or class stubs already exist. Reuse compatible projects if they exist; avoid destructive restructuring. Use C# 14 and target .NET 10 (net10.0) throughout the solution. Keep core engine managed and portable, with minimal dependencies and a language-independent on-disk format. Design for efficient memory layout from the beginning; benchmark before introducing unnecessary unsafe code, native components or optimizations. Prefer correctness and an executable vertical slice. Track architectural decisions, implementation progress and tests in docs. The syntax here is a proposed Zeraxis SQL dialect, not another database's supported syntax.
 

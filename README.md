@@ -1,89 +1,60 @@
 # ZeraxisDB
 
-A version-native, ETL-oriented relational database engine emphasizing reproducible history, sparse amendments (Z/W model), materialized authoritative "gold" values (XY), and per-column temporal resolvers (LATEST, SUM, etc.).
+**Query the present. Reopen the past. Correct a mistake without losing the original.**
 
-## Status
+ZeraxisDB is an embedded relational database for .NET applications and integrations. Use SQL or C# to work with tables, transactions and relationships. The engine keeps current values ready to read and lets you revisit earlier versions of the same data.
 
-Phases 1–6 provide embedded C# and [SQL](docs/SQL_DIALECT.md) access to in-memory and directory-backed databases, scoped ETL reruns, [version-aware relationships and derived columns](docs/RELATIONSHIPS.md), and recovery. See the [recovery plan](RECOVERY_PLAN.md) for verified commands, acceptance results and pending gates. [Implementation status](docs/IMPLEMENTATION_STATUS.md) links the current contracts.
+[Try it](#try-it) · [C# API](docs/api/README.md) · [SQL](docs/sql/README.md) · [Integrations](docs/etl/README.md) · [Architecture](docs/ARCHITECTURE.md)
 
-## Build and run
+## What did the customer see?
 
-Use .NET 10 on Windows for the full solution, which includes a Windows Forms demo.
+A customer places an order while a product costs **$40**. The price later changes to **$45**. Your storefront needs the latest price, customer support needs the catalog as it appeared at checkout, and your order record needs the amount actually charged.
+
+With ZeraxisDB, the storefront can run a normal query. Save the snapshot ID at checkout and support can run the same query against that version. Store the agreed charge on the order so it stays independent of catalog changes.
+
+```sql
+SELECT Name, Price FROM Products WHERE Id = @id;
+SELECT Name, Price FROM Products AT SNAPSHOT @checkout WHERE Id = @id;
+```
+
+The first query returns **$45** and the second returns **$40**. [Run this example in C#](docs/api/README.md#reopen-a-catalog-at-checkout) with a database that survives a restart.
+
+## What you can build
+
+| Application | What ZeraxisDB gives you |
+| --- | --- |
+| Inventory and reservations | Record changes in quantity and read the available total directly. A correction can target one earlier movement. |
+| Collaborative tools | Pin a consistent version while a user reviews changes. Publish related edits together in a transaction. |
+| Catalogs and pricing | Follow the current product, preserve a particular version or select the price effective on a business date. |
+| Dashboards and reporting | Save a snapshot ID with a report, reproduce the original figures and compare them with corrected totals. |
+| Connected applications | Match records across repeated deliveries, retry a request safely and trace which inputs produced a value. |
+
+## How it works
+
+**Current reads stay simple.** ZeraxisDB stores the resolved value of each field. A regular `SELECT` reads that value directly, without replaying its history. A name usually uses `LATEST`. An inventory count can use `SUM` so receipts and withdrawals contribute to the total. [Choose how a column resolves](docs/RESOLVER_CONTRACT.md).
+
+**Corrections preserve the original.** If a stock receipt recorded 20 units and should have recorded 25, amend that receipt. Once approved, the current total increases by five. An earlier snapshot still shows what the warehouse saw before the correction. [See the correction API](docs/api/README.md#correct-an-earlier-value).
+
+**Relationships survive changes to business keys.** Each row has a permanent database-wide identity. Renaming a key keeps that identity. Reusing a deleted key creates a new identity, so historical links still point to the original record. [Explore relationship policies](docs/RELATIONSHIPS.md).
+
+**Calculated values update together.** Declare a customer's lifetime sales as the sum of their orders. Moving an order updates both customers' totals in the same publication. Readers see a consistent result, and the database can show which inputs contributed to it. [Try a derived column](docs/sql/README.md#calculate-a-total-across-tables).
+
+## Try it
+
+The engine runs inside your application, in memory or on disk. The full solution includes a Windows Forms demo. From the repository root on Windows with the .NET 10 SDK, run
 
 ```powershell
 dotnet restore ZeraxisDB.sln
 dotnet build ZeraxisDB.sln -c Release -t:Rebuild
-dotnet test ZeraxisDB.sln -c Release --no-build
 dotnet run --project demo -c Release --no-build
 ```
 
-## Run SQL across two processes
+For a terminal walkthrough, [create a database and query it from a second process](docs/sql/README.md). To embed the engine directly, [start with the C# API](docs/api/README.md).
 
-After the Release build, run this PowerShell example in the repository root with a fresh database directory. The first process writes the data. The second reopens it and returns GTRI 1, Id 1, Ada and balance 120.
+## Deployment and maturity
 
-```powershell
-@'
-CREATE TABLE Demo (Id BIGINT PRIMARY KEY, Name VARCHAR(30), Balance BIGINT RESOLVE SUM);
-INSERT INTO Demo (Id,Name,Balance) VALUES (1,'Ada',100);
-CONTRIBUTE INTO Demo (Id,Balance) VALUES(1,20);
-'@ | dotnet demo/bin/Release/net10.0-windows/Zeraxis.Demo.dll --sql .\example.zrx
-'SELECT SYSTEM_GTRI,* FROM Demo;' | dotnet demo/bin/Release/net10.0-windows/Zeraxis.Demo.dll --sql .\example.zrx
-```
+The current implementation supports one writer with exclusive file access and immutable snapshots for readers in the same process. The host application manages access and authentication. There is no separate database server to install.
 
-The CLI reads one statement per line. Creating a table through SQL adds [catalog rules](docs/STORAGE_FORMAT.md) that require a Phase 4 reader on subsequent opens.
+The persistent engine restores retained state into memory on open. History grows without automatic pruning, and rebuilding relationship indexes can make small updates expensive. Review the [benchmarks](docs/BENCHMARKS.md) and [storage and recovery guide](docs/STORAGE_FORMAT.md) when sizing an application.
 
-Use `--inspect .\example.zrx` in place of `--sql .\example.zrx` to check reader requirements without executing custom code. The [SQL guide](docs/SQL_DIALECT.md) includes transactions, savepoints, CTEs, windows, subqueries, bulk writes and schema changes. To exercise the real Windows controls, pass `--verify-ui` followed by a fresh directory for the three renderings.
-
-## Versioned resolvers
-
-The [resolver guide](docs/RESOLVER_CONTRACT.md) shows how to change a SUM column to AVG, reopen the database and compare both catalogs. Phase 5 also supports COUNT, MIN, MAX, FIRST and explicitly registered C# resolvers. New resolver tags require a Phase 5 reader. Custom databases require the host registry on reopen. Extended rules, added columns and optional durable checkpoints require this release. See the [benchmark results](docs/BENCHMARKS.md) for the recovery and storage trade-off.
-
-## A real correction
-
-```csharp
-using Zeraxis.Core;
-using Zeraxis.Engine;
-
-using var db = new InMemoryEngine();
-db.CreateTable("Customers", ("Name", ValueKind.Text, Resolution.Latest),
-    ("Balance", ValueKind.Int64, Resolution.Sum));
-var id = db.Insert("Customers", "C1", ("Name", "Ada"), ("Balance", 100L));
-var z1 = db.Append(Input.Add(id, "Balance", 20));
-db.Append(Input.Add(id, "Balance", 30));
-db.Append(Input.Add(id, "Balance", 25));
-var s1 = db.Current;
-var w1 = db.StageAmendment(z1, Amendment.Original, Input.Add(id, "Balance", 25));
-db.Approve(w1, "reviewer");
-Console.WriteLine(s1.Read(id, "Balance").Value);                  // 175
-Console.WriteLine(db.Current.Read(id, "Balance").Value);          // 180
-Console.WriteLine(db.Current.ReadAt(id, "Balance", z1).Value);    // 125
-```
-
-The [architecture](docs/ARCHITECTURE.md) describes identity, snapshots and approval. The [implementation plan](ZERAXISDB_IMPLEMENTATION_PLAN.md) also describes future work. InMemoryEngine keeps data in memory unless you export it.
-
-## Scoped ETL reruns
-
-The [ETL example and contract](docs/ETL_SEMANTICS.md) shows how to declare output grants, stage a file, approve a replacement and retry safely. The demo reruns Monday while retaining Tuesday. It checks a balance of 175 before replacement and 155 after one change, one addition and one retraction. Retrying in a different order returns the original publication.
-
-## Durable databases
-
-Use a new or empty directory for a new database. PersistentDatabase writes each successful change before returning. Dispose closes the files. An existing database reopens with the same API.
-
-```csharp
-using Zeraxis.Core;
-using Zeraxis.Engine;
-
-using (var db = new PersistentDatabase("accounts.zrx"))
-{
-    if (!db.Current.Tables.ContainsKey("Accounts"))
-        db.CreateTable("Accounts", ("Balance", ValueKind.Int64, Resolution.Sum));
-    if (db.Current.Find("Accounts", "A") is null)
-        db.Insert("Accounts", "A", ("Balance", 100L));
-}
-
-using var reopened = InMemoryEngine.LoadFromDirectory("accounts.zrx");
-var account = reopened.Current.Find("Accounts", "A")!.Value;
-Console.WriteLine(reopened.GetGoldBalance(account)); // 100
-```
-
-Keep database.zrx and pages.zpk together. The [storage and recovery guide](docs/STORAGE_FORMAT.md) covers durable retries, export, exclusive access, read-only recovery and limits. The demo uses a disposable temporary directory. It does not touch the old demo_db files.
+See [implementation status](docs/IMPLEMENTATION_STATUS.md) for tested features, [recovery checks](RECOVERY_PLAN.md) for failure scenarios and the [implementation plan](ZERAXISDB_IMPLEMENTATION_PLAN.md) for future work.
