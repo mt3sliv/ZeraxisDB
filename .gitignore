@@ -424,3 +424,8 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ZeraxisDB local durable data and legacy demo output
+database.zrx
+pages.zpk
+/demo_db/*.pack
